@@ -2766,37 +2766,43 @@ export class CameraControls extends EventDispatcher {
 
 				const dollyControlAmount = this._zoom - this._lastZoom;
 
-				const camera = this._camera;
-				const worldCursorPosition = _v3A.set(
-					this._dollyControlCoord.x,
-					this._dollyControlCoord.y,
-					( camera.near + camera.far ) / ( camera.near - camera.far )
-				).unproject( camera );
-				const quaternion = _v3B.set( 0, 0, - 1 ).applyQuaternion( camera.quaternion );
-				const cursor = _v3C.copy( worldCursorPosition ).add( quaternion.multiplyScalar( - worldCursorPosition.dot( camera.up ) ) );
-				const prevZoom = this._zoom - dollyControlAmount;
-				const lerpRatio = - ( prevZoom - this._zoom ) / this._zoom;
+				// There is no cursor-anchoring direction when the camera is at its target.
+				// The zoom still applies and is consumed below, without moving the target.
+				if ( this._spherical.radius !== 0 ) {
 
-				// find the "distance" (aka plane constant in three.js) of Plane
-				// from a given position (this._targetEnd) and normal vector (cameraDirection)
-				// https://www.maplesoft.com/support/help/maple/view.aspx?path=MathApps%2FEquationOfAPlaneNormal#bkmrk0
-				const cameraDirection = this._getCameraDirection( _cameraDirection );
-				const prevPlaneConstant = this._targetEnd.dot( cameraDirection );
+					const camera = this._camera;
+					const worldCursorPosition = _v3A.set(
+						this._dollyControlCoord.x,
+						this._dollyControlCoord.y,
+						( camera.near + camera.far ) / ( camera.near - camera.far )
+					).unproject( camera );
+					const quaternion = _v3B.set( 0, 0, - 1 ).applyQuaternion( camera.quaternion );
+					const cursor = _v3C.copy( worldCursorPosition ).add( quaternion.multiplyScalar( - worldCursorPosition.dot( camera.up ) ) );
+					const prevZoom = this._zoom - dollyControlAmount;
+					const lerpRatio = - ( prevZoom - this._zoom ) / this._zoom;
 
-				const newTargetEnd = _v3A.copy( this._targetEnd ).lerp( cursor, lerpRatio );
-				const newPlaneConstant = newTargetEnd.dot( cameraDirection );
+					// find the "distance" (aka plane constant in three.js) of Plane
+					// from a given position (this._targetEnd) and normal vector (cameraDirection)
+					// https://www.maplesoft.com/support/help/maple/view.aspx?path=MathApps%2FEquationOfAPlaneNormal#bkmrk0
+					const cameraDirection = this._getCameraDirection( _cameraDirection );
+					const prevPlaneConstant = this._targetEnd.dot( cameraDirection );
 
-				// Pull back the camera depth that has moved, to be the camera stationary as zoom
-				const pullBack = cameraDirection.multiplyScalar( newPlaneConstant - prevPlaneConstant );
-				newTargetEnd.sub( pullBack );
+					const newTargetEnd = _v3A.copy( this._targetEnd ).lerp( cursor, lerpRatio );
+					const newPlaneConstant = newTargetEnd.dot( cameraDirection );
 
-				// target position may be moved beyond boundary.
-				this._boundary.clampPoint( newTargetEnd, newTargetEnd );
-				const targetEndDiff = _v3B.subVectors( newTargetEnd, this._targetEnd );
-				this._targetEnd.copy( newTargetEnd );
-				this._target.add( targetEndDiff );
+					// Pull back the camera depth that has moved, to be the camera stationary as zoom
+					const pullBack = cameraDirection.multiplyScalar( newPlaneConstant - prevPlaneConstant );
+					newTargetEnd.sub( pullBack );
 
-				// this._target.copy( this._targetEnd );
+					// target position may be moved beyond boundary.
+					this._boundary.clampPoint( newTargetEnd, newTargetEnd );
+					const targetEndDiff = _v3B.subVectors( newTargetEnd, this._targetEnd );
+					this._targetEnd.copy( newTargetEnd );
+					this._target.add( targetEndDiff );
+
+					// this._target.copy( this._targetEnd );
+
+				}
 
 				this._changedZoom -= dollyControlAmount;
 				if ( approxZero( this._changedZoom ) ) this._changedZoom = 0;
