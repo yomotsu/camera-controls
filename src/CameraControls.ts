@@ -2120,6 +2120,29 @@ export class CameraControls extends EventDispatcher {
 
 		this._sphericalEnd.setFromVector3( position.applyQuaternion( this._yAxisUpSpace ) );
 
+		const baseTheta = this._sphericalEnd.theta;
+		const kIdeal = Math.round( ( clamp( this._spherical.theta, this.minAzimuthAngle, this.maxAzimuthAngle ) - baseTheta ) / PI_2 );
+		const kMin = isFinite( this.minAzimuthAngle ) ? Math.ceil( ( this.minAzimuthAngle - baseTheta ) / PI_2 ) : - Infinity;
+		const kMax = isFinite( this.maxAzimuthAngle ) ? Math.floor( ( this.maxAzimuthAngle - baseTheta ) / PI_2 ) : Infinity;
+
+		let k = kIdeal;
+
+		if ( kMin <= kMax ) {
+
+			k = clamp( kIdeal, kMin, kMax );
+
+		} else if ( approxEquals( baseTheta + PI_2 * kMax, this.minAzimuthAngle ) ) {
+
+			k = kMax;
+
+		} else if ( approxEquals( baseTheta + PI_2 * kMin, this.maxAzimuthAngle ) ) {
+
+			k = kMin;
+
+		}
+
+		this._sphericalEnd.theta = clamp( baseTheta + PI_2 * k, this.minAzimuthAngle, this.maxAzimuthAngle );
+
 		this._needsUpdate = true;
 
 		if ( ! enableTransition ) {
