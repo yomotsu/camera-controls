@@ -35,7 +35,7 @@ import { EventDispatcher, Listener } from './EventDispatcher';
 
 const VERSION = '__VERSION'; // will be replaced with `version` in package.json during the build process.
 const TOUCH_DOLLY_FACTOR = 1 / 8;
-const isMac = /Mac/.test( globalThis?.navigator?.platform );
+const isMac = typeof globalThis !== 'undefined' && /Mac/.test( globalThis?.navigator?.platform ?? '' );
 
 let THREE: THREESubset;
 let _ORIGIN: _THREE.Vector3;
