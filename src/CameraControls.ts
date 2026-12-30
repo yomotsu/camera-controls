@@ -2012,17 +2012,54 @@ export class CameraControls extends EventDispatcher {
 			const distance = this.getDistanceToFitBox( bbSize.x, bbSize.y, bbSize.z, cover );
 			promises.push( this.moveTo( center.x, center.y, center.z, enableTransition ) );
 			promises.push( this.dollyTo( distance, enableTransition ) );
-			promises.push( this.setFocalOffset( 0, 0, 0, enableTransition ) );
+
+			const view = this._camera.view;
+
+			if ( view && view.enabled && view.fullWidth > 0 && view.fullHeight > 0 && view.width > 0 && view.height > 0 ) {
+
+				const fov = this._camera.getEffectiveFOV() * DEG2RAD;
+				const heightAtDistance = 2 * this._sphericalEnd.radius * Math.tan( fov * 0.5 );
+				const widthAtDistance = this._camera.aspect * heightAtDistance;
+				const offsetRatioX = ( view.offsetX + 0.5 * view.width ) / view.fullWidth - 0.5;
+				const offsetRatioY = ( view.offsetY + 0.5 * view.height ) / view.fullHeight - 0.5;
+				const focalOffsetX = - widthAtDistance * offsetRatioX;
+				const focalOffsetY = - heightAtDistance * offsetRatioY;
+				promises.push( this.setFocalOffset( focalOffsetX, focalOffsetY, 0, enableTransition ) );
+
+			} else {
+
+				promises.push( this.setFocalOffset( 0, 0, 0, enableTransition ) );
+
+			}
 
 		} else if ( isOrthographicCamera( this._camera ) ) {
 
 			const camera = this._camera;
-			const width = camera.right - camera.left;
-			const height = camera.top - camera.bottom;
+			const fullWidth = camera.right - camera.left;
+			const fullHeight = camera.top - camera.bottom;
+			const view = camera.view;
+			const hasViewOffset = !! ( view && view.enabled && view.fullWidth > 0 && view.fullHeight > 0 && view.width > 0 && view.height > 0 );
+			const width = hasViewOffset ? fullWidth * ( view.width / view.fullWidth ) : fullWidth;
+			const height = hasViewOffset ? fullHeight * ( view.height / view.fullHeight ) : fullHeight;
 			const zoom = cover ? Math.max( width / bbSize.x, height / bbSize.y ) : Math.min( width / bbSize.x, height / bbSize.y );
 			promises.push( this.moveTo( center.x, center.y, center.z, enableTransition ) );
 			promises.push( this.zoomTo( zoom, enableTransition ) );
-			promises.push( this.setFocalOffset( 0, 0, 0, enableTransition ) );
+
+			if ( hasViewOffset ) {
+
+				const offsetRatioX = ( view.offsetX + 0.5 * view.width ) / view.fullWidth - 0.5;
+				const offsetRatioY = ( view.offsetY + 0.5 * view.height ) / view.fullHeight - 0.5;
+				const cx = ( camera.left + camera.right ) * 0.5;
+				const cy = ( camera.top + camera.bottom ) * 0.5;
+				const focalOffsetX = - ( cx + ( fullWidth / this._zoomEnd ) * offsetRatioX );
+				const focalOffsetY = cy - ( fullHeight / this._zoomEnd ) * offsetRatioY;
+				promises.push( this.setFocalOffset( focalOffsetX, focalOffsetY, 0, enableTransition ) );
+
+			} else {
+
+				promises.push( this.setFocalOffset( 0, 0, 0, enableTransition ) );
+
+			}
 
 		}
 
@@ -2431,7 +2468,33 @@ export class CameraControls extends EventDispatcher {
 
 		const boundingRectAspect = width / height;
 		const fov = this._camera.getEffectiveFOV() * DEG2RAD;
-		const aspect = this._camera.aspect;
+		const view = this._camera.view;
+
+		if ( view && view.enabled && view.fullWidth > 0 && view.fullHeight > 0 && view.width > 0 && view.height > 0 ) {
+
+			const viewScaleX = view.width / view.fullWidth;
+			const viewScaleY = view.height / view.fullHeight;
+			const aspect = this._camera.aspect * viewScaleX / viewScaleY;
+			const tanHalfFov = Math.tan( fov * 0.5 );
+
+			if ( cover ) {
+
+				const heightToFit = boundingRectAspect > aspect ? height : width / aspect;
+				return ( heightToFit / viewScaleY ) * 0.5 / tanHalfFov + depth * 0.5;
+
+			}
+
+			const offsetRatioX = ( view.offsetX + 0.5 * view.width ) / view.fullWidth - 0.5;
+			const offsetRatioY = ( view.offsetY + 0.5 * view.height ) / view.fullHeight - 0.5;
+			const dFrontX = ( width * 0.5 ) / ( tanHalfFov * this._camera.aspect * viewScaleX ) + depth * Math.abs( offsetRatioX ) / viewScaleX;
+			const dFrontY = ( height * 0.5 ) / ( tanHalfFov * viewScaleY ) + depth * Math.abs( offsetRatioY ) / viewScaleY;
+			return Math.max( dFrontX, dFrontY ) + depth * 0.5;
+
+		}
+
+		const aspect = ( this._viewport && this._viewport.z > 0 && this._viewport.w > 0 )
+			? this._viewport.z / this._viewport.w
+			: this._camera.aspect;
 
 		const heightToFit = ( cover ? boundingRectAspect > aspect : boundingRectAspect < aspect ) ? height : width / aspect;
 		return heightToFit * 0.5 / Math.tan( fov * 0.5 ) + depth * 0.5;
